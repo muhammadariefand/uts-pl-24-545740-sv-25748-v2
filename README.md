@@ -157,7 +157,7 @@ docker compose logs -f backend
 Event penting yang dicatat antara lain:
 
 - `auth.login.success`: pengguna yang berhasil login.
-- `auth.login.failed`: email dan alasan login gagal.
+- `auth.login.failed`: actor anonim dan alasan login gagal tanpa email.
 - `transaction.created`: pengguna, transaksi, tipe, jumlah, dan tanggal.
 - `transaction.updated` dan `transaction.deleted`: pengguna dan transaksi yang
   diubah atau dihapus.
