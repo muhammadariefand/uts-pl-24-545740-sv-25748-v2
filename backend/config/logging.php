@@ -120,7 +120,10 @@ return [
             'handler_with' => [
                 'stream' => 'php://stdout',
             ],
-            'formatter' => env('LOG_STDOUT_FORMATTER', Monolog\Formatter\JsonFormatter::class),
+            'formatter' => env(
+                'LOG_STDOUT_FORMATTER',
+                Monolog\Formatter\JsonFormatter::class
+            ),
             'processors' => [PsrLogMessageProcessor::class],
         ],
 

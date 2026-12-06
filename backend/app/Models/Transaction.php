@@ -12,6 +12,7 @@ class Transaction extends Model
 
     protected $fillable = [
         'user_id',
+        'category_id',
         'type',
         'title',
         'description',
@@ -20,6 +21,7 @@ class Transaction extends Model
     ];
 
     protected $casts = [
+        'category_id' => 'integer',
         'amount' => 'integer',
         'transaction_date' => 'date:Y-m-d',
     ];
@@ -27,5 +29,10 @@ class Transaction extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
     }
 }
