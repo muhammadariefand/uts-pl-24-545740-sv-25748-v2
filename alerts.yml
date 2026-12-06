@@ -1,0 +1,22 @@
+groups:
+  - name: kasmuda-aplikasi
+    rules:
+      - alert: LayananMati
+        expr: up{job="aplikasi"} == 0
+        for: 2m
+        labels:
+          severity: kritis
+        annotations:
+          summary: "Aplikasi KasMuda Desa tidak dapat ditarik oleh Prometheus"
+          action: "Jalankan: docker compose ps && docker compose logs --tail=100 backend"
+
+      - alert: ErrorTinggi
+        expr: |
+          sum(rate(app_http_requests_total{status=~"5.."}[5m]))
+          / sum(rate(app_http_requests_total[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: peringatan
+        annotations:
+          summary: "Lebih dari 5% permintaan HTTP aplikasi gagal (status 5xx)"
+          action: "Periksa log backend dengan: docker compose logs --tail=100 backend"

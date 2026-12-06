@@ -16,6 +16,7 @@ class TransactionController extends Controller
     {
         $transactions = $request->user()
             ->transactions()
+            ->with('category:id,name,type')
             ->latest('transaction_date')
             ->latest()
             ->get();
@@ -28,7 +29,7 @@ class TransactionController extends Controller
     public function store(Request $request): JsonResponse
     {
         try {
-            $validated = $request->validate($this->rules());
+            $validated = $request->validate($this->rules($request->user()->id));
         } catch (ValidationException $exception) {
             Log::warning('transaction.validation_failed', [
                 'actor' => 'user',
@@ -76,7 +77,7 @@ class TransactionController extends Controller
         $this->ensureOwner($request, $transaction);
 
         try {
-            $validated = $request->validate($this->rules());
+            $validated = $request->validate($this->rules($request->user()->id));
         } catch (ValidationException $exception) {
             Log::warning('transaction.validation_failed', [
                 'actor' => 'user',
@@ -136,9 +137,14 @@ class TransactionController extends Controller
         );
     }
 
-    private function rules(): array
+    private function rules(int $userId): array
     {
         return [
+            'category_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('categories', 'id')->where('user_id', $userId),
+            ],
             'type' => ['required', Rule::in(['income', 'expense'])],
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],

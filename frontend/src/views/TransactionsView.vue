@@ -6,18 +6,26 @@ import api from '../services/api'
 const router = useRouter()
 
 const transactions = ref([])
+const categories = ref([])
 const loading = ref(false)
 const saving = ref(false)
+const savingCategory = ref(false)
 const errorMessage = ref('')
 const successMessage = ref('')
 const editingId = ref(null)
 
 const form = reactive({
+  category_id: '',
   type: 'income',
   title: '',
   description: '',
   amount: '',
   transaction_date: new Date().toISOString().slice(0, 10),
+})
+
+const categoryForm = reactive({
+  name: '',
+  type: 'income',
 })
 
 const user = computed(() => {
@@ -48,6 +56,7 @@ const formatRupiah = (amount) =>
 
 const resetForm = () => {
   editingId.value = null
+  form.category_id = ''
   form.type = 'income'
   form.title = ''
   form.description = ''
@@ -58,6 +67,65 @@ const resetForm = () => {
 const clearMessages = () => {
   errorMessage.value = ''
   successMessage.value = ''
+}
+
+const loadCategories = async () => {
+  try {
+    const response = await api.get('/categories')
+    categories.value = response.data.data
+  } catch (error) {
+    errorMessage.value =
+      error.response?.data?.message || 'Gagal mengambil data kategori.'
+  }
+}
+
+const createCategory = async () => {
+  savingCategory.value = true
+  clearMessages()
+
+  try {
+    await api.post('/categories', {
+      name: categoryForm.name,
+      type: categoryForm.type,
+    })
+    categoryForm.name = ''
+    successMessage.value = 'Kategori berhasil dibuat.'
+    await loadCategories()
+  } catch (error) {
+    if (error.response?.status === 422) {
+      errorMessage.value = Object.values(
+        error.response.data.errors || {},
+      )
+        .flat()
+        .join(' ')
+    } else {
+      errorMessage.value =
+        error.response?.data?.message || 'Gagal membuat kategori.'
+    }
+  } finally {
+    savingCategory.value = false
+  }
+}
+
+const deleteCategory = async (category) => {
+  clearMessages()
+
+  try {
+    await api.delete(`/categories/${category.id}`)
+    successMessage.value = 'Kategori berhasil dihapus.'
+    await loadCategories()
+  } catch (error) {
+    if (error.response?.status === 422) {
+      errorMessage.value = Object.values(
+        error.response.data.errors || {},
+      )
+        .flat()
+        .join(' ')
+    } else {
+      errorMessage.value =
+        error.response?.data?.message || 'Gagal menghapus kategori.'
+    }
+  }
 }
 
 const loadTransactions = async () => {
@@ -80,6 +148,7 @@ const submitForm = async () => {
   clearMessages()
 
   const payload = {
+    category_id: form.category_id ? Number(form.category_id) : null,
     type: form.type,
     title: form.title,
     description: form.description || null,
@@ -117,6 +186,7 @@ const submitForm = async () => {
 const startEdit = (transaction) => {
   clearMessages()
   editingId.value = transaction.id
+  form.category_id = transaction.category_id || ''
   form.type = transaction.type
   form.title = transaction.title
   form.description = transaction.description || ''
@@ -157,7 +227,9 @@ const logout = async () => {
   }
 }
 
-onMounted(loadTransactions)
+onMounted(async () => {
+  await Promise.all([loadCategories(), loadTransactions()])
+})
 </script>
 
 <template>
@@ -199,17 +271,32 @@ onMounted(loadTransactions)
     </p>
 
     <section class="content-grid">
-      <article class="panel">
-        <h2>{{ editingId ? 'Ubah Transaksi' : 'Tambah Transaksi' }}</h2>
+      <div class="sidebar-stack">
+        <article class="panel">
+          <h2>{{ editingId ? 'Ubah Transaksi' : 'Tambah Transaksi' }}</h2>
 
-        <form class="transaction-form" @submit.prevent="submitForm">
-          <label for="type">Tipe transaksi</label>
-          <select id="type" v-model="form.type" required>
-            <option value="income">Pemasukan</option>
-            <option value="expense">Pengeluaran</option>
-          </select>
+          <form class="transaction-form" @submit.prevent="submitForm">
+            <label for="type">Tipe transaksi</label>
+            <select id="type" v-model="form.type" required>
+              <option value="income">Pemasukan</option>
+              <option value="expense">Pengeluaran</option>
+            </select>
 
-          <label for="title">Judul</label>
+            <label for="category">Kategori (opsional)</label>
+            <select id="category" v-model="form.category_id">
+              <option value="">Tanpa kategori</option>
+              <option
+                v-for="category in categories"
+                :key="category.id"
+                :value="category.id"
+              >
+                {{ category.name }} ({{
+                  category.type === 'income' ? 'Pemasukan' : 'Pengeluaran'
+                }})
+              </option>
+            </select>
+
+            <label for="title">Judul</label>
           <input id="title" v-model="form.title" required maxlength="255" />
 
           <label for="description">Deskripsi</label>
@@ -247,7 +334,52 @@ onMounted(loadTransactions)
             </button>
           </div>
         </form>
-      </article>
+        </article>
+
+        <article class="panel">
+          <h2>Kategori Kas ({{ categories.length }}/5)</h2>
+
+          <form class="transaction-form" @submit.prevent="createCategory">
+            <label for="cat-name">Nama kategori</label>
+            <input
+              id="cat-name"
+              v-model="categoryForm.name"
+              placeholder="Mis. Iuran Bulanan"
+              maxlength="100"
+              required
+            />
+
+            <label for="cat-type">Tipe kategori</label>
+            <select id="cat-type" v-model="categoryForm.type" required>
+              <option value="income">Pemasukan</option>
+              <option value="expense">Pengeluaran</option>
+            </select>
+
+            <button type="submit" :disabled="savingCategory">
+              {{ savingCategory ? 'Menyimpan...' : 'Tambah Kategori' }}
+            </button>
+          </form>
+
+          <ul v-if="categories.length > 0" class="category-list">
+            <li v-for="category in categories" :key="category.id">
+              <span>
+                <strong>{{ category.name }}</strong>
+                <small>{{
+                  category.type === 'income' ? 'Pemasukan' : 'Pengeluaran'
+                }}</small>
+              </span>
+              <button
+                class="danger-button"
+                type="button"
+                @click="deleteCategory(category)"
+              >
+                Hapus
+              </button>
+            </li>
+          </ul>
+          <p v-else class="empty-inline">Belum ada kategori.</p>
+        </article>
+      </div>
 
       <article class="panel">
         <div class="panel-heading">
@@ -267,6 +399,7 @@ onMounted(loadTransactions)
               <tr>
                 <th>Tanggal</th>
                 <th>Transaksi</th>
+                <th>Kategori</th>
                 <th>Tipe</th>
                 <th>Jumlah</th>
                 <th>Aksi</th>
@@ -279,6 +412,12 @@ onMounted(loadTransactions)
                 <td>
                   <strong>{{ transaction.title }}</strong>
                   <small>{{ transaction.description }}</small>
+                </td>
+                <td>
+                  <span v-if="transaction.category" class="badge badge-category">
+                    {{ transaction.category.name }}
+                  </span>
+                  <span v-else class="muted">-</span>
                 </td>
                 <td>
                   <span
@@ -411,6 +550,43 @@ button {
 
 .content-grid {
   grid-template-columns: minmax(260px, 340px) 1fr;
+  align-items: start;
+}
+
+.sidebar-stack {
+  display: grid;
+  gap: 1rem;
+}
+
+.category-list {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.category-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+}
+
+.category-list small,
+.empty-inline,
+.muted {
+  display: block;
+  color: #64748b;
+  font-size: 0.85rem;
+}
+
+.badge-category {
+  color: #0f766e;
+  background: #ccfbf1;
 }
 
 .transaction-form {
