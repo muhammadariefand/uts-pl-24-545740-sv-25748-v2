@@ -1,0 +1,160 @@
+openapi: 3.0.3
+info:
+  title: KasMuda Desa — Categories API
+  version: 1.0.0
+  description: Kontrak API untuk fitur Kategori Kas dan penautannya ke Transaksi.
+
+servers:
+  - url: http://localhost:8000/api
+    description: Local backend server
+
+security:
+  - bearerAuth: []
+
+paths:
+  /categories:
+    get:
+      summary: Daftar kategori milik user yang sedang login
+      responses:
+        '200':
+          description: Daftar kategori berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Category'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      summary: Tambah kategori baru (maksimal 5 kategori per user)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryInput'
+      responses:
+        '201':
+          description: Kategori berhasil dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Kategori berhasil dibuat.
+                  data:
+                    $ref: '#/components/schemas/Category'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          description: Validasi gagal (input tidak valid, nama duplikat, atau melebihi batas 5 kategori)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+
+  /categories/{id}:
+    delete:
+      summary: Hapus kategori milik user (ditolak jika masih dipakai transaksi)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Kategori berhasil dihapus
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Kategori berhasil dihapus.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Kategori tidak ditemukan atau bukan milik user
+        '422':
+          description: Kategori masih digunakan oleh satu atau lebih transaksi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum
+
+  schemas:
+    Category:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        user_id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Iuran Bulanan
+        type:
+          type: string
+          enum: [income, expense]
+          example: income
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CategoryInput:
+      type: object
+      required: [name, type]
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          example: Iuran Bulanan
+        type:
+          type: string
+          enum: [income, expense]
+          example: income
+
+    ValidationError:
+      type: object
+      properties:
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+
+  responses:
+    Unauthorized:
+      description: Token tidak ada atau tidak valid
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+                example: Unauthenticated.
