@@ -12,3 +12,5 @@ frontend/dist/
 !frontend/.env.example
 .vscode/
 .idea/
+*.pdf
+LAPORAN_*.md
