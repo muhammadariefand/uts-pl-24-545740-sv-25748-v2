@@ -75,8 +75,10 @@ services:
           sleep 3
         done
         exec frankenphp php-server --root public --listen :8000
-    ports:
-      - "8000:8000"
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
 
   frontend:
     build:
@@ -92,8 +94,14 @@ services:
         max-file: "3"
     depends_on:
       - backend
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
     ports:
-      - "80:80"
+      - "80:8080"
 
   prometheus:
     image: prom/prometheus:v2.53.0
