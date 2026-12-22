@@ -8,8 +8,13 @@
 /storage/framework/cache/*
 /storage/framework/sessions/*
 /storage/framework/views/*
+/tests
+phpunit.xml
+.phpunit.result.cache
 
 .git
 .gitignore
 Dockerfile
 docker-compose.yml
+README.md
+*.md
